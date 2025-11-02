@@ -2,13 +2,46 @@ import logging
 from utils.ieee_802_11 import IeeeStandard
 
 IEEE_802_11 = IeeeStandard().b_802_11
+# ---------------------- visualization toggles -------------------- #
+ENABLE_PLOTS = False   # scatter, figure vs. tüm anlık çizimleri kapatır
+ENABLE_GIF   = False   # simülasyon bitiminde GIF üretimini kapatır
+
+# ---------------------- THz mode & params ----------------------- #
+MAC_MODE = "THZ"   # "THZ" | "WIFI"
+
+THZ_CENTER_FREQ_HZ = 340e9
+THZ_TOTAL_BW_HZ    = 10e9
+THZ_NUM_SUBBANDS   = 4
+
+# Anten/beam (lineer kazançlar)
+THZ_GTX_MAX_LINEAR = 10**(25/10)   # ≈ 25 dB
+THZ_GRX_MAX_LINEAR = 10**(25/10)
+THZ_GTX_MIN_LINEAR = 1.0
+THZ_GRX_MIN_LINEAR = 1.0
+
+# Güç & gürültü
+THZ_TX_POWER_W     = 0.5
+THZ_NOISE_PSD_W_HZ = 10**(-174/10) * 1e-3   # -174 dBm/Hz -> W/Hz
+
+# Moleküler soğurma a(f) ~ 1/m #0.033, 0.002, 0.01
+THZ_ALPHA_PER_M_DEFAULT = 0.01
+THZ_ALPHA_LUT = {
+    # Örnek: 330e9: 0.0031, 340e9: 0.0033, 350e9: 0.0036,
+}
+
+# THz tahsis periyodu (ileride Hungarian/round-robin için)
+THZ_ALLOC_PERIOD_US = 5_000.0
+
+# Aşırı kötü kanalda çöküşü önlemek için minimum hız
+THZ_MIN_RATE_BPS = 1e6
+
 
 # --------------------- simulation parameters --------------------- #
 MAP_LENGTH = 600  # m, length of the map
 MAP_WIDTH = 600  # m, width of the map
 MAP_HEIGHT = 100  # m, height of the map
-SIM_TIME = 30 * 1e6  # us, total simulation time
-NUMBER_OF_DRONES = 10  # number of drones in the network
+SIM_TIME = 10 * 1e6  # us, total simulation time
+NUMBER_OF_DRONES = 2  # number of drones in the network
 GRID_RESOLUTION = 20  # grid the map for path planning
 STATIC_CASE = 0  # whether to simulate a static network
 HETEROGENEOUS = 0  # heterogeneous network support (in terms of speed)
@@ -30,6 +63,7 @@ INITIAL_ENERGY = 20 * 1e3  # in joule
 ENERGY_THRESHOLD = 2000  # in joule
 MAX_QUEUE_SIZE = 200  # maximum size of drone's queue
 
+"""
 # ----------------------- radio parameters ----------------------- #
 TRANSMITTING_POWER = 0.1  # in Watt
 LIGHT_SPEED = 3 * 1e8  # light speed (m/s)
@@ -37,6 +71,40 @@ CARRIER_FREQUENCY = IEEE_802_11['carrier_frequency']  # carrier frequency (Hz)
 NOISE_POWER = 4 * 1e-11  # noise power (Watt)
 RADIO_SWITCHING_TIME = 100  # us, the switching time of the transceiver mode
 SNR_THRESHOLD = IEEE_802_11['snr_threshold']
+"""
+# ----------------------- radio parameters ----------------------- #
+from math import log2
+
+TRANSMITTING_POWER = 0.1  # legacy (WIFI için)
+LIGHT_SPEED = 3 * 1e8
+
+if MAC_MODE == "THZ":
+    # THz frekansı PHY modelinde kullanılsın
+    CARRIER_FREQUENCY = THZ_CENTER_FREQ_HZ
+
+    # SNR eşiği: şimdilik 802.11 eşiklerini kullanmaya devam edebiliriz.
+    # (decode filtresi için) İstersen 10 dB yapıp kalibre edebilirsin.
+    SNR_THRESHOLD = IeeeStandard().b_802_11['snr_threshold']
+
+    # Tek subband genişliği
+    THZ_SUB_BW_HZ = THZ_TOTAL_BW_HZ / THZ_NUM_SUBBANDS
+    TRANSMITTING_POWER = THZ_TX_POWER_W
+    NOISE_POWER        = THZ_NOISE_PSD_W_HZ * THZ_SUB_BW_HZ  # N = N0 * B_sub
+    # MAC zamanlaması için "etkin" bit hızı (eşik SNR’da)
+    SNR_th_lin = 10 ** (SNR_THRESHOLD / 10)
+    BIT_RATE   = THZ_SUB_BW_HZ * log2(1 + SNR_th_lin)
+
+    # Legacy kodun kullandığı "BANDWIDTH" da subband olsun
+    BANDWIDTH  = THZ_SUB_BW_HZ
+
+    # NOT: NOISE_POWER legacy Wi-Fi hesaplarında kullanılıyor.
+    # THz dalında zaten NOISE_PSD kullanıyoruz.
+else:
+    CARRIER_FREQUENCY = IeeeStandard().b_802_11['carrier_frequency']
+    NOISE_POWER       = 4 * 1e-11
+    SNR_THRESHOLD     = IeeeStandard().b_802_11['snr_threshold']
+    BIT_RATE          = IeeeStandard().b_802_11['bit_rate']
+    BANDWIDTH         = IeeeStandard().b_802_11['bandwidth']
 
 # ---------------------- packet parameters ----------------------- #
 VARIABLE_PAYLOAD_LENGTH = 0  # whether to consider random payload length of data packet

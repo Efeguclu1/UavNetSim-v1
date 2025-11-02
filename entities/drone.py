@@ -7,6 +7,7 @@ from simulator.log import logger
 from entities.packet import DataPacket
 from routing.dsdv.dsdv import Dsdv
 from mac.csma_ca import CsmaCa
+from mac.pure_aloha import PureAloha
 from mobility.gauss_markov_3d import GaussMarkov3D
 from energy.energy_model import EnergyModel
 from allocation.channel_assignment import ChannelAssigner
@@ -97,7 +98,7 @@ class Drone:
         self.transmitting_queue = queue.Queue()  # queue in the real sense
         self.waiting_list = []
 
-        self.mac_protocol = CsmaCa(self)
+        self.mac_protocol = PureAloha(self)
         self.mac_process_dict = dict()
         self.mac_process_finish = dict()
         self.mac_process_count = 0
@@ -325,17 +326,14 @@ class Drone:
     def receive(self):
         """
         Core receiving function of drone
-        1. the drone checks its "inbox" to see if there is incoming packet every 5 units (in us) from the time it is
-           instantiated to the end of the simulation
+        1. the drone checks its "inbox" to see if there is incoming packet every 5 units (in us)
         2. update the "inbox" by deleting the inconsequential data packet
         3. then the drone will detect if it receives a (or multiple) complete data packet(s)
         4. SINR calculation
         """
-
         while True:
             if not self.sleep:
-                # delete packets that have been processed and do not interfere with
-                # the transmission and reception of all current packets
+                # delete packets that have been processed and do not interfere with current reception
                 self.update_inbox()
 
                 flag, all_drones_send_to_me, time_span, potential_packet = self.trigger()
@@ -359,31 +357,63 @@ class Drone:
                     # remove duplicates
                     transmitting_node_list = [list(x) for x in {tuple(i) for i in transmitting_node_list}]
 
+                    # compute SINR for all candidate main links
                     sinr_list = sinr_calculator(self, all_drones_send_to_me, transmitting_node_list)
 
-                    # receive the packet of the transmitting node corresponding to the maximum SINR
-                    max_sinr = max(sinr_list)
-                    if max_sinr >= config.SNR_THRESHOLD:
-                        which_one = sinr_list.index(max_sinr)
+                    # ---- SELF-RECEPTION FILTER ----
+                    valid_pairs = []
+                    valid_packets = []
+                    valid_sinrs = []
+                    for idx, (tx_id, ch_id) in enumerate(all_drones_send_to_me):
+                        if tx_id != self.identifier:  # do not accept own transmissions
+                            valid_pairs.append([tx_id, ch_id])
+                            valid_packets.append(potential_packet[idx])
+                            valid_sinrs.append(sinr_list[idx])
+                    # --------------------------------
 
-                        pkd = potential_packet[which_one]
+                    if valid_sinrs:
+                        max_sinr = max(valid_sinrs)
+                        if max_sinr >= config.SNR_THRESHOLD:
+                            which_one = valid_sinrs.index(max_sinr)
+                            pkd = valid_packets[which_one]
+                            sender = valid_pairs[which_one][0]
+                            used_subband = valid_pairs[which_one][1]
 
-                        if pkd.get_current_ttl() < config.MAX_TTL:
-                            sender = all_drones_send_to_me[which_one][0]
+                            # --- SINR örnekleme: simülator havuzuna yaz ---
+                            if hasattr(self.simulator, "sinr_samples"):
+                                # self.simulator.sinr_samples bir defaultdict(list) olmalı
+                                self.simulator.sinr_samples[self.identifier].append({
+                                    "time_us": self.env.now,
+                                    "tx_id": sender,
+                                    "rx_id": self.identifier,
+                                    "packet_id": pkd.packet_id,
+                                    "subband": used_subband,
+                                    "sinr_db": float(max_sinr),
+                                })
+                            # ------------------------------------------------
 
-                            logger.info('At time: %s (us) ---- Packet %s from UAV: %s is received by UAV: %s, sinr is: %s',
-                                        self.env.now, pkd.packet_id, sender, self.identifier, max_sinr)
-
-                            yield self.env.process(self.routing_protocol.packet_reception(pkd, sender))
+                            if pkd.get_current_ttl() < config.MAX_TTL:
+                                logger.info(
+                                    'At time: %s (us) ---- Packet %s from UAV: %s is received by UAV: %s, sinr is: %s',
+                                    self.env.now, pkd.packet_id, sender, self.identifier, max_sinr
+                                )
+                                yield self.env.process(self.routing_protocol.packet_reception(pkd, sender))
+                            else:
+                                logger.info(
+                                    'At time: %s (us) ---- Packet %s is dropped due to exceeding max TTL',
+                                    self.env.now, pkd.packet_id
+                                )
                         else:
-                            logger.info('At time: %s (us) ---- Packet %s is dropped due to exceeding max TTL',
-                                        self.env.now, pkd.packet_id)
-                    else:  # sinr is lower than threshold
+                            # sinr below threshold -> drop silently
+                            pass
+                    else:
+                        # no valid external packet at this moment
                         pass
 
                 yield self.env.timeout(5)
             else:
                 break
+
 
     def update_inbox(self):
         """

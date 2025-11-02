@@ -24,3 +24,18 @@ def get_customized_start_point_3d():
         start_positions.append(tuple([position_x, position_y, position_z]))
 
     return start_positions
+
+def get_regular_start_point_3d(sim_seed):
+    start_positions = []
+    distance = 150  # iki drone arası mesafe (m)
+    cols = math.ceil(math.sqrt(config.NUMBER_OF_DRONES))
+    rows = math.ceil(config.NUMBER_OF_DRONES / cols)
+
+    for i in range(config.NUMBER_OF_DRONES):
+        row = i // cols
+        col = i % cols
+        x = col * distance
+        y = row * distance
+        start_positions.append((x, y, 20))  # z=20 m yükseklik
+
+    return start_positions

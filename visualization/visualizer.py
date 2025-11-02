@@ -70,13 +70,17 @@ class SimulationVisualizer:
             "HELLO": "orange"
         }
         
-        # Setup communication tracking
-        self._setup_communication_tracking()
-        
         # Reference for interactive elements
         self.interactive_fig = None
         self.interactive_slider = None
         self.frame_times = []
+
+        # Tracking toggle (enable if either GIF or plots are enabled)
+        self._tracking_enabled = bool(getattr(config, "ENABLE_PLOTS", False) or getattr(config, "ENABLE_GIF", False))
+        
+        # Setup communication tracking only if tracking is enabled
+        if self._tracking_enabled:
+            self._setup_communication_tracking()
     
     def _setup_communication_tracking(self):
         """Setup tracking for communication events"""
@@ -216,7 +220,9 @@ class SimulationVisualizer:
 
     def create_animations(self):
         """Create GIF animation of the simulation"""
-        import io
+        # Disable completely if GIF flag is false
+        if not getattr(config, "ENABLE_GIF", False):
+            return
         
         if not self.timestamps:
             print("No timestamps available for animation")
@@ -280,7 +286,6 @@ class SimulationVisualizer:
                     loop=1,  # Loop indefinitely
                     optimize=True,
                     quality=70,    # Reduce quality slightly (0-100)
-                    # Reduce colors if needed
                     colors=128     # Maximum number of colors
                 )
                 print(f"Animation saved to {animation_file}")
@@ -295,6 +300,10 @@ class SimulationVisualizer:
         """
         Run visualization process
         """
+        # Do nothing if both plots and GIF are disabled
+        if not self._tracking_enabled:
+            return
+
         # Use vis_frame_interval directly (it's already in microseconds)
         tracking_interval_us = self.vis_frame_interval
         
@@ -311,6 +320,10 @@ class SimulationVisualizer:
         """
         Finalize visualization, generate frames and animations
         """
+        # If both GIF and plots are disabled, exit silently
+        if not self._tracking_enabled:
+            return
+        
         print("Finalizing visualization...")
         
         # Create animation
@@ -323,6 +336,10 @@ class SimulationVisualizer:
 
     def create_interactive_visualization(self):
         """Create an interactive visualization with a slider for time navigation"""
+        # Disable completely if plots flag is false
+        if not getattr(config, "ENABLE_PLOTS", False):
+            return
+
         if not self.timestamps:
             print("No timestamps available for interactive visualization")
             return

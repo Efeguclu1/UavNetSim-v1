@@ -64,4 +64,8 @@ class ChannelAssigner:
             return -1
 
     def channel_assign(self):
+        from utils import config
+        if getattr(config, "MAC_MODE", "WIFI") == "THZ":
+            return 0  # tüm paketler subband 0
         return self._random_ondemand_assignment()
+

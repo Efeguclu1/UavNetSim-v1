@@ -11,6 +11,7 @@ from utils import config
 from utils.util_function import grid_map
 from allocation.central_controller import CentralController
 from visualization.static_drawing import scatter_plot, scatter_plot_with_obstacles
+from collections import defaultdict
 
 
 class Simulator:
@@ -47,11 +48,12 @@ class Simulator:
         self.channel = Channel(self.env)
 
         self.metrics = Metrics(self)  # use to record the network performance
+        self.sinr_samples = defaultdict(list)  # key: rx_id, value: list of dicts
 
         # NOTE: if distributed optimization is adopted, remember to comment this to speed up simulation
         # self.central_controller = CentralController(self)
 
-        start_position = start_coords.get_random_start_point_3d(seed)
+        start_position = start_coords.get_regular_start_point_3d(seed)
         # start_position = start_coords.get_customized_start_point_3d()
 
         self.drones = []
@@ -74,6 +76,8 @@ class Simulator:
 
         # scatter_plot_with_spherical_obstacles(self)
         scatter_plot(self)
+        if getattr(config, "ENABLE_PLOTS", False):
+            scatter_plot(self)
 
         self.env.process(self.show_performance())
         self.env.process(self.show_time())
@@ -89,5 +93,7 @@ class Simulator:
         yield self.env.timeout(self.total_simulation_time - 1)
 
         scatter_plot(self)
+        if getattr(config, "ENABLE_PLOTS", False):
+            scatter_plot(self)
 
         self.metrics.print_metrics()
