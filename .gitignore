@@ -8,3 +8,18 @@ __pycache__
 *.log
 *.gif
 .vscode/
+.DS_Store
+tempCodeRunnerFile.py
+
+# local experiment outputs 
+thz_channel_log*.csv
+metrics_*.csv
+metrics_*.png
+altitude_experiment_results*/
+altitude*.csv
+altitude*.png
+distance*.csv
+standard.csv
+standard.png
+dsdv*.csv
+thz*.png

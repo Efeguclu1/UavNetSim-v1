@@ -9,7 +9,7 @@ from visualization.visualizer import SimulationVisualizer
  | | | |  / _` | \ \ / / |  \| |  / _ \ | __| \___ \  | | | '_ ` _ \ 
  | |_| | | (_| |  \ V /  | |\  | |  __/ | |_   ___) | | | | | | | | |
   \___/   \__,_|   \_/   |_| \_|  \___|  \__| |____/  |_| |_| |_| |_|
-                                                                                                                                                                                                                                                                                           
+                                                                                                                                                                                                                                                                                          
 """
 
 if __name__ == "__main__":
@@ -20,11 +20,11 @@ if __name__ == "__main__":
     
     # Add the visualizer to the simulator
     # Use 20000 microseconds (0.02s) as the visualization frame interval
-    visualizer = SimulationVisualizer(sim, output_dir=".", vis_frame_interval=20000)
-    visualizer.run_visualization()
+    #visualizer = SimulationVisualizer(sim, output_dir=".", vis_frame_interval=20000)
+    #visualizer.run_visualization()
 
     # Run simulation
     env.run(until=config.SIM_TIME)
     
     # Finalize visualization
-    visualizer.finalize()
+    #visualizer.finalize()

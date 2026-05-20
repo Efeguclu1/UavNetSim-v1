@@ -6,6 +6,8 @@ import queue
 from simulator.log import logger
 from entities.packet import DataPacket
 from routing.dsdv.dsdv import Dsdv
+from routing.opar.opar import Opar
+from routing.greedy.greedy import Greedy
 from mac.csma_ca import CsmaCa
 from mobility.gauss_markov_3d import GaussMarkov3D
 from energy.energy_model import EnergyModel
@@ -103,7 +105,15 @@ class Drone:
         self.mac_process_count = 0
         self.enable_blocking = 1  # enable "stop-and-wait" protocol
 
-        self.routing_protocol = Dsdv(self.simulator, self)
+        # Select routing protocol based on config
+        if config.ROUTING_PROTOCOL == "greedy":
+            self.routing_protocol = Greedy(self.simulator, self)
+        elif config.ROUTING_PROTOCOL == "opar":
+            self.routing_protocol = Opar(self.simulator, self)
+        elif config.ROUTING_PROTOCOL == "dsdv":
+            self.routing_protocol = Dsdv(self.simulator, self)
+        else:
+            raise ValueError(f"Unknown routing protocol: {config.ROUTING_PROTOCOL}")
 
         self.mobility_model = GaussMarkov3D(self)
         # self.motion_controller = VfMotionController(self)

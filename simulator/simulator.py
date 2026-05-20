@@ -51,7 +51,7 @@ class Simulator:
         # NOTE: if distributed optimization is adopted, remember to comment this to speed up simulation
         # self.central_controller = CentralController(self)
 
-        start_position = start_coords.get_random_start_point_3d(seed)
+        start_position = start_coords.get_regular_start_point_3d(seed)
         # start_position = start_coords.get_customized_start_point_3d()
 
         self.drones = []
@@ -77,6 +77,9 @@ class Simulator:
 
         self.env.process(self.show_performance())
         self.env.process(self.show_time())
+        
+        # Start time-series metrics sampling (every 0.5s)
+        self.env.process(self.metrics.sample_metrics_process())
 
     def show_time(self):
         while True:
@@ -91,3 +94,6 @@ class Simulator:
         scatter_plot(self)
 
         self.metrics.print_metrics()
+        
+        # Save time-series metrics to CSV
+        self.metrics.save_to_csv()
